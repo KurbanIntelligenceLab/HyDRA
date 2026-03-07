@@ -14,11 +14,12 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+from tio2_h2.labels import feat_label
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +123,12 @@ def plot_correlation_heatmap(
     output_dir: Path = Path("outputs/figures"),
     method: str = "spearman",
 ) -> None:
-    """Compute and plot correlation heatmap grouped by 6 feature categories.
+    """Per-group correlation heatmaps in a 2×3 grid — readable at publication scale.
+
+    Each subplot shows the within-group Spearman correlation matrix for one
+    feature group. Correlation values are annotated directly in each cell
+    (1 decimal place); no shared colorbar is needed. Feature names are
+    converted to publication-ready display labels via feat_label().
 
     Saves to outputs/figures/correlation_heatmap.png.
     """
@@ -133,74 +139,73 @@ def plot_correlation_heatmap(
         logger.warning("Too few numeric features for correlation heatmap")
         return
 
-    feat_df = df[ordered_cols].copy()
-    corr = feat_df.corr(method=method)  # type: ignore[call-arg]
+    n_groups = len(group_spans)
+    ncols = 3
+    nrows = int(np.ceil(n_groups / ncols))
 
-    n = len(ordered_cols)
-    fig_size = max(18, n * 0.28)
-    fig, ax = plt.subplots(figsize=(fig_size, fig_size))
+    fig, axes = plt.subplots(nrows, ncols, figsize=(22, 7 * nrows))
+    axes_flat: list[plt.Axes] = list(np.array(axes).flatten())
 
-    sns.heatmap(
-        corr,
-        ax=ax,
-        cmap="RdBu_r",
-        vmin=-1,
-        vmax=1,
-        center=0,
-        square=True,
-        linewidths=0,
-        cbar_kws={"shrink": 0.4, "label": f"{method.capitalize()} correlation coefficient"},
-        xticklabels=True,
-        yticklabels=True,
-    )
+    for ax, (group_name, start, end) in zip(axes_flat, group_spans):
+        cols = ordered_cols[start:end]
+        corr_sub = (
+            df[cols]
+            .corr(method=method)  # type: ignore[call-arg]
+        )
 
-    ax.tick_params(axis="x", rotation=90, labelsize=7)
-    ax.tick_params(axis="y", rotation=0, labelsize=7)
+        n_g = len(cols)
+        # Scale annotation and tick font sizes down for larger groups
+        ann_fs = max(5, 9 - n_g // 5)
+        tick_fs = max(6, 9 - n_g // 6)
 
-    # Draw thick colored group separator lines + colored header strip
-    strip_height = 1.5  # height of colored header strip in data units
-    for group_name, start, end in group_spans:
+        # Apply display names to both axes
+        display_labels = [feat_label(c) for c in corr_sub.columns]
+        corr_sub.index = display_labels
+        corr_sub.columns = display_labels
+
         color = _GROUP_COLORS.get(group_name, "#888888")
 
-        # Thick colored vertical + horizontal separators
-        for pos in (start, end):
-            ax.axvline(x=pos, color=color, linewidth=2.5, zorder=5)
-            ax.axhline(y=pos, color=color, linewidth=2.5, zorder=5)
-
-        # Colored header rectangle above the heatmap columns
-        rect = mpatches.FancyBboxPatch(
-            (start, n + 0.3), end - start, strip_height,
-            boxstyle="square,pad=0",
-            facecolor=color, edgecolor="white", linewidth=0.5,
-            transform=ax.transData, clip_on=False, zorder=6,
-        )
-        ax.add_patch(rect)
-
-        # Group label centred in the strip
-        mid = (start + end) / 2
-        ax.text(
-            mid, n + 0.3 + strip_height / 2, group_name,
-            ha="center", va="center",
-            fontsize=8, fontweight="bold", color="white",
-            transform=ax.transData, clip_on=False, zorder=7,
+        sns.heatmap(
+            corr_sub,
+            ax=ax,
+            cmap="RdBu_r",
+            vmin=-1,
+            vmax=1,
+            center=0,
+            square=True,
+            linewidths=0.4,
+            linecolor="white",
+            cbar=False,
+            annot=True,
+            fmt=".1f",
+            annot_kws={"size": ann_fs},
         )
 
-        # Mirror strip on the left (y-axis)
-        rect_y = mpatches.FancyBboxPatch(
-            (-strip_height - 0.3, n - end), strip_height, end - start,
-            boxstyle="square,pad=0",
-            facecolor=color, edgecolor="white", linewidth=0.5,
-            transform=ax.transData, clip_on=False, zorder=6,
+        ax.set_title(
+            group_name,
+            fontsize=11,
+            fontweight="bold",
+            color="white",
+            pad=6,
+            bbox={"facecolor": color, "edgecolor": "none", "pad": 4},
         )
-        ax.add_patch(rect_y)
+        ax.tick_params(axis="x", rotation=40, labelsize=tick_fs)
+        ax.tick_params(axis="y", rotation=0, labelsize=tick_fs)
+        ax.set_xlabel("")
+        ax.set_ylabel("")
 
-    ax.set_title(
-        f"Feature Correlation Matrix (Spearman) — {n} features",
-        fontsize=13, pad=30,
+    # Hide any unused subplot cells
+    for ax in list(axes_flat)[n_groups:]:
+        ax.set_visible(False)
+
+    fig.suptitle(
+        f"Within-Group Feature Correlations ({method.capitalize()})",
+        fontsize=14,
+        fontweight="bold",
+        y=1.01,
     )
-
     plt.tight_layout()
     out_path = output_dir / "correlation_heatmap.png"
     plt.savefig(out_path, dpi=180, bbox_inches="tight")
     plt.close(fig)
-    logger.info("Saved correlation heatmap to %s (%d features)", out_path, n)
+    logger.info("Saved correlation heatmap to %s (%d groups, %d features)", out_path, n_groups, len(ordered_cols))
