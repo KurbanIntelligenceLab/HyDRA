@@ -14,12 +14,25 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
 
 logger = logging.getLogger(__name__)
+
+# Columns excluded from the heatmap — targets, target-adjacent, and categoricals
+_EXCLUDE_COLS = {
+    "Element", "Config", "Eads", "Verdict", "H2_dissociated", "DOE_compliant",
+    "Verdict_perp", "Verdict_par", "transfer_direction", "defect_class",
+    "InGap_detail", "E_H2sys",
+    # Target-adjacent: directly derived from Eads, not independent features
+    "Eads_perp", "Eads_par", "DOE_compliant_perp", "DOE_compliant_par",
+    "T50_perp", "T50_par",
+    "theta_1bar_perp", "theta_10bar_perp", "theta_20bar_perp",
+    "theta_1bar_par", "theta_10bar_par", "theta_20bar_par",
+}
 
 # Feature groupings for correlation heatmap
 FEATURE_GROUPS: dict[str, list[str]] = {
@@ -49,10 +62,6 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "Defect Chemistry": [
         "OS_Ti_site", "Delta_q", "abs_Delta_q", "class_code",
         "ionic_radius_mismatch", "goldschmidt_proxy",
-        "DOE_compliant_perp", "DOE_compliant_par",
-        "T50_perp", "T50_par",
-        "theta_1bar_perp", "theta_10bar_perp", "theta_20bar_perp",
-        "theta_1bar_par", "theta_10bar_par", "theta_20bar_par",
     ],
     "Elemental": [
         "el_atomic_number", "mass", "pauling_en", "covalent_radius_pm",
@@ -81,19 +90,24 @@ def _ordered_feature_list(df: pd.DataFrame) -> tuple[list[str], list[tuple[str, 
     spans: list[tuple[str, int, int]] = []
 
     for group_name, candidates in FEATURE_GROUPS.items():
-        present = [c for c in candidates if c in df.columns and pd.api.types.is_numeric_dtype(df[c])]
+        present = [
+            c for c in candidates
+            if c in df.columns
+            and pd.api.types.is_numeric_dtype(df[c])
+            and c not in _EXCLUDE_COLS
+        ]
         if present:
             start = len(ordered)
             ordered.extend(present)
             spans.append((group_name, start, len(ordered)))
 
-    # Add any numeric columns not in any group
+    # Add any numeric columns not in any group and not excluded
     covered = set(ordered)
     extras = [
         c for c in df.columns
         if c not in covered
+        and c not in _EXCLUDE_COLS
         and pd.api.types.is_numeric_dtype(df[c])
-        and c not in {"Eads", "Verdict", "H2_dissociated", "DOE_compliant"}
     ]
     if extras:
         start = len(ordered)
@@ -120,58 +134,73 @@ def plot_correlation_heatmap(
         return
 
     feat_df = df[ordered_cols].copy()
-
-    # Compute correlation matrix
     corr = feat_df.corr(method=method)  # type: ignore[call-arg]
 
     n = len(ordered_cols)
-    fig_size = max(20, n // 2)
+    fig_size = max(18, n * 0.28)
     fig, ax = plt.subplots(figsize=(fig_size, fig_size))
 
-    # Draw heatmap
-    mask = np.zeros_like(corr.values, dtype=bool)
     sns.heatmap(
         corr,
         ax=ax,
-        mask=mask,
         cmap="RdBu_r",
         vmin=-1,
         vmax=1,
         center=0,
         square=True,
         linewidths=0,
-        cbar_kws={"shrink": 0.5, "label": f"{method.capitalize()} correlation coefficient"},
+        cbar_kws={"shrink": 0.4, "label": f"{method.capitalize()} correlation coefficient"},
         xticklabels=True,
         yticklabels=True,
     )
 
-    # Draw group separator lines and color strip
+    ax.tick_params(axis="x", rotation=90, labelsize=7)
+    ax.tick_params(axis="y", rotation=0, labelsize=7)
+
+    # Draw thick colored group separator lines + colored header strip
+    strip_height = 1.5  # height of colored header strip in data units
     for group_name, start, end in group_spans:
         color = _GROUP_COLORS.get(group_name, "#888888")
-        # Vertical separator
-        ax.axvline(x=start, color="black", linewidth=1.5, alpha=0.8)
-        ax.axvline(x=end, color="black", linewidth=1.5, alpha=0.8)
-        # Horizontal separator
-        ax.axhline(y=start, color="black", linewidth=1.5, alpha=0.8)
-        ax.axhline(y=end, color="black", linewidth=1.5, alpha=0.8)
-        # Group label on x-axis
+
+        # Thick colored vertical + horizontal separators
+        for pos in (start, end):
+            ax.axvline(x=pos, color=color, linewidth=2.5, zorder=5)
+            ax.axhline(y=pos, color=color, linewidth=2.5, zorder=5)
+
+        # Colored header rectangle above the heatmap columns
+        rect = mpatches.FancyBboxPatch(
+            (start, n + 0.3), end - start, strip_height,
+            boxstyle="square,pad=0",
+            facecolor=color, edgecolor="white", linewidth=0.5,
+            transform=ax.transData, clip_on=False, zorder=6,
+        )
+        ax.add_patch(rect)
+
+        # Group label centred in the strip
         mid = (start + end) / 2
         ax.text(
-            mid, n + 0.5, group_name,
-            ha="center", va="bottom", fontsize=8, fontweight="bold",
-            color=color, rotation=30,
-            transform=ax.transData,
+            mid, n + 0.3 + strip_height / 2, group_name,
+            ha="center", va="center",
+            fontsize=8, fontweight="bold", color="white",
+            transform=ax.transData, clip_on=False, zorder=7,
         )
 
+        # Mirror strip on the left (y-axis)
+        rect_y = mpatches.FancyBboxPatch(
+            (-strip_height - 0.3, n - end), strip_height, end - start,
+            boxstyle="square,pad=0",
+            facecolor=color, edgecolor="white", linewidth=0.5,
+            transform=ax.transData, clip_on=False, zorder=6,
+        )
+        ax.add_patch(rect_y)
+
     ax.set_title(
-        f"Feature Correlation Matrix (Spearman) — {n} features grouped by category",
-        fontsize=14, pad=20,
+        f"Feature Correlation Matrix (Spearman) — {n} features",
+        fontsize=13, pad=30,
     )
-    ax.tick_params(axis="x", rotation=90, labelsize=6)
-    ax.tick_params(axis="y", rotation=0, labelsize=6)
 
     plt.tight_layout()
     out_path = output_dir / "correlation_heatmap.png"
-    plt.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.savefig(out_path, dpi=180, bbox_inches="tight")
     plt.close(fig)
-    logger.info("Saved correlation heatmap to %s", out_path)
+    logger.info("Saved correlation heatmap to %s (%d features)", out_path, n)
