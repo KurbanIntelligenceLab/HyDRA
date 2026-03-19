@@ -3,8 +3,10 @@ __pycache__/
 *.py[codz]
 *$py.class
 .claude
-data/
+tests/
 docs
+template/
+local_analysis
 # C extensions
 *.so
 

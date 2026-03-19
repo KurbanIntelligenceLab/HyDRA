@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for tio2_h2 tests."""
+"""Shared pytest fixtures for screening tests."""
 
 from pathlib import Path
 

@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "ML-accelerated screening of single-atom dopants on TiO2 nanotubes for reversible hydrogen storage"
 requires-python = ">=3.13"
 dependencies = [
+    "adjusttext>=1.3.0",
     "aiofiles>=25.1.0",
-    "aiosqlite>=0.22.1",
     "matplotlib>=3.10.8",
     "numpy>=2.4.2",
     "openpyxl>=3.1.5",
@@ -24,6 +24,9 @@ dev = [
     "pytest-asyncio>=1.3.0",
 ]
 
+[tool.uv]
+environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
@@ -33,6 +36,13 @@ python_version = "3.13"
 strict = true
 warn_return_any = true
 warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*", "sklearn.*", "shap", "shap.*", "xgboost", "xgboost.*"]
+ignore_missing_imports = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["screening"]
 
 [build-system]
 requires = ["hatchling"]

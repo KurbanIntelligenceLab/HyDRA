@@ -1,118 +1,99 @@
-# ML-Accelerated Screening of Single-Atom Doped TiO₂ Nanotubes for Reversible H₂ Storage
+# d-Orbital Rearrangement Governs Reversible H₂ Storage on Single-Atom-Doped TiO₂ Nanoparticles: A DFTB Screening and Interpretable Machine Learning Study
 
-Screens 31 transition-metal dopants on TiO₂ nanotubes using DFTB-computed data and ML to identify promising reversible H₂ storage candidates. Design rules extracted via Dewar-Chatt-Duncanson bonding theory and SHAP analysis. Target publication: Journal of Materials Chemistry A.
+**Mustafa Kurban**<sup>1,2,\*</sup>, Can Polat<sup>3</sup>, Erchin Serpedin<sup>3</sup>, **Hasan Kurban**<sup>4,\*</sup>
 
-## Setup
+<sup>1</sup> Department of Prosthetics and Orthotics, Ankara University, Ankara, Turkey
+<sup>2</sup> Department of Electrical and Computer Engineering, Texas A&M University at Qatar, Doha, Qatar
+<sup>3</sup> Department of Electrical and Computer Engineering, Texas A&M University, College Station, TX, USA
+<sup>4</sup> College of Science and Engineering, Hamad Bin Khalifa University, Doha, Qatar
 
-```bash
-uv sync
-```
+<sup>\*</sup> Corresponding authors: kurbanm@ankara.edu.tr (M. Kurban), hkurban@hbku.edu.qa (H. Kurban)
 
-## Run Phase 0 Pipeline
+---
 
-Builds `outputs/master_dataset.csv` (96 rows × ~85 features) from raw DFTB data:
+Systematic DFTB screening of 30 single-atom dopants on anatase TiO₂ nanoparticles, evaluating perpendicular and parallel H₂ adsorption configurations (90 geometry optimizations). Orbital decomposition reveals that d-electron rearrangement upon adsorption—rather than net charge transfer or nominal defect chemistry—is the primary binding-strength descriptor, consistent with a Dewar-Chatt-Duncanson/Kubas bonding mechanism. Complementary interpretable ML (stability-selected features, SHAP analysis, and symbolic regression) independently recovers the same physical picture from an initial 85 descriptors.
 
-```bash
-uv run python -m tio2_h2.pipeline
-```
-
-## Run Phase 1 ML Pipeline
-
-Trains 6 ML models (RF, XGBoost, GPR, ElasticNet, KRR, RF-SISSO) on the 62 labeled H₂ rows,
-validates statistically, and produces publication figures:
+## Quick Start
 
 ```bash
-uv run python -m tio2_h2.ml_pipeline          # use cache if available (default)
-uv run python -m tio2_h2.ml_pipeline --force  # re-train all models from scratch
-uv run python -m tio2_h2.ml_pipeline --figs   # regenerate figures only (requires cache)
+uv sync                                            # install dependencies
+uv run python -m screening.ml_pipeline             # run pipeline (cached)
+uv run python -m screening.ml_pipeline --force     # force retrain
+uv run pytest tests/test_screening/ -v             # run tests
 ```
 
-Intermediate results (CV, SHAP, SISSO, ablation) are cached in `outputs/ml/cache/` after the first run. Subsequent `--figs` runs take ~10 s instead of ~20 min.
+## Pipeline Overview
 
-## Run Tests
+The ML pipeline (`screening/ml_pipeline.py`) runs end-to-end in a single command:
 
-```bash
-uv run pytest -v
-```
+1. **Dimensionality reduction** — 3-stage feature selection (85 → 8 stable features)
+   - Stage 1: Domain-informed pre-filtering (Koopmans' redundancies, near-zero variance)
+   - Stage 2: Spearman correlation filtering (|r| > 0.90)
+   - Stage 3: ElasticNet stability selection (1000 subsamples, threshold 70%)
+2. **Model training** — 5 models (RF, XGBoost, GPR, ElasticNet, RF-SISSO) with 10×5 grouped nested CV (30 groups = 30 dopant elements)
+3. **Statistical validation** — Y-scrambling (500 permutations) + learning curves
+4. **Interpretability** — SHAP values, SHAP interaction values, RF-SISSO symbolic regression
+5. **Feature ablation** — 7 feature-group drop-one-out analysis
 
-## Output Files
+All intermediate results are cached in `outputs/ml/cache/`. Use `--force` to retrain from scratch.
 
-### Phase 0
-| File | Description |
+## Data
+
+The master dataset contains 96 rows (32 elements × 3 configurations: bare, h₂⊥, h₂∥) and 108 features spanning electronic structure, charge transfer, structural geometry, DOS, defect chemistry, and elemental properties. La is excluded at ML load time, leaving 30 dopants. The ML subset uses 60 rows (30 dopants × 2 H₂ configs, excluding bare reference rows and pristine).
+
+| Path | Description |
 |------|-------------|
-| `outputs/master_dataset.csv` | 96 rows × ~85 features (full dataset) |
-| `outputs/master_dataset_reduced.csv` | 96 rows × 23 stable features after staged selection |
-| `outputs/feature_dictionary.json` | All features with units, source, category (A/B/C), physical meaning |
-| `outputs/kroger_vink_table.csv` | Kröger-Vink defect notation for all 31 dopants |
-| `outputs/config_crosscheck_report.txt` | Verification of XYZ/DOS file mapping for all (Element, Config) pairs |
-| `outputs/figures/correlation_heatmap.png` | Spearman correlation heatmap grouped by 6 feature categories |
-| `outputs/dim_reduction_audit_log.txt` | Features removed at each reduction stage with justification |
+| `data/master_dataset.csv` | Full feature matrix (96 × 108) |
+| `data/opt_geometries/*.xyz` | 98 optimized geometries (30 dopants × 3 configs + pristine) |
+| `data/total_dos/*.dat` | 98 density-of-states files |
 
-### Phase 1
-| File | Description |
+## Outputs
+
+| Path | Description |
 |------|-------------|
-| `outputs/ml/model_comparison.csv` | 6 models × MAE/RMSE/R² mean±std (10×5 grouped nested CV) |
-| `outputs/ml/model_predictions.csv` | OOF predictions per model (62 rows) |
-| `outputs/ml/shap_values.npy` | SHAP values array (62 × 23) |
-| `outputs/ml/sisso_expression.txt` | RF-SISSO symbolic expression + CV performance |
-| `outputs/ml/ablation_results.csv` | ΔRMSE for 7 feature group ablations |
-| `outputs/figures/parity_plot.png` | DFT vs ML Eads — main paper figure |
-| `outputs/figures/shap_beeswarm.png` | SHAP beeswarm — main paper figure |
-| `outputs/figures/shap_dependence_*.png` | SHAP dependence plots (top 5 features) |
-| `outputs/figures/shap_bar.png` | Mean \|SHAP\| feature importance bar chart |
-| `outputs/figures/volcano.png` | Activity map (Eads vs top SHAP feature) |
-| `outputs/figures/y_scrambling.png` | Y-scrambling null R² distribution (ESI) |
-| `outputs/figures/learning_curves.png` | MAE vs training set size (ESI) |
-| `outputs/figures/ablation.png` | Feature group ablation bar chart |
-| `outputs/figures/model_comparison.png` | 6-model comparison plot |
-
-## Data Sources (all in `data/`, gitignored)
-
-| File | Contents |
-|------|----------|
-| `output_smart.xlsx` | Electronic/Koopmans descriptors (HOMO, LUMO, Gap, Fermi, IP, EA, χ, η, S, ω…) |
-| `thermo_output.xlsx` | Geometry (H-H, Dop-H₂ distances), Eads⊥/∥, coverage isotherms, Verdict |
-| `charge_transfer.xlsx` | Mulliken charges, orbital populations (s/p/d), H₂ charges, bond polarization |
-| `tio2_dopant_ml_descriptors.xlsx` | Derived OS_Ti_site, Delta_q, defect_class (5-tier), elemental properties |
-| `opt_geometries/*.xyz` | 98 XYZ files — 31 dopants × 3 configs (bare, h2⊥, h2∥) + pristine |
-| `total_dos/*.dat` | 98 two-column DOS files (Energy, DOS density) |
+| `outputs/master_dataset_reduced.csv` | Reduced dataset (96 × 8 stable features + ID/targets) |
+| `outputs/dim_reduction_audit_log.txt` | Full 3-stage reduction audit trail |
+| `outputs/stability_selection_freq.csv` | Per-feature selection frequency from Stage 3 |
+| `outputs/ml/model_comparison.csv` | Model performance summary (MAE, RMSE, R², 95% CI) |
+| `outputs/ml/model_predictions.csv` | Out-of-fold predictions per model per sample |
+| `outputs/ml/shap_values.npy` | SHAP value array for best model |
+| `outputs/ml/sisso_result.json` | RF-SISSO symbolic expression + CV metrics |
+| `outputs/ml/ablation_results.csv` | Feature group ablation (ΔRMSE per group) |
+| `outputs/ml/y_scrambling_stats.csv` | Y-scrambling null distribution statistics |
+| `outputs/ml/ml_dataset.csv` | 60-row ML subset used for training |
 
 ## Project Structure
 
 ```
-src/tio2_h2/
-  pipeline.py        — Phase 0 async orchestrator
-  ml_pipeline.py     — Phase 1 ML async orchestrator
-  models.py          — Typed dataclasses and Literal enums
+screening/                  installable package (flat layout)
+  ml_pipeline.py            pipeline orchestrator (dim reduction → training → validation)
+  models.py                 typed dataclasses and Literal enums
+  labels.py                 display-name registry for features and models
   io/
-    excel_loader.py  — Load and merge all 4 Excel sources
-    xyz_parser.py    — Structural descriptors from XYZ files
-    dos_parser.py    — DOS descriptors from .dat files
+    excel_loader.py         load and merge Excel data sources
+    xyz_parser.py           structural descriptors from XYZ geometry files
+    dos_parser.py           DOS descriptors from .dat files
   features/
-    delta.py         — Category C delta features (config − bare)
-    defect.py        — Defect chemistry derived features
-    elemental.py     — Hardcoded elemental properties
-    targets.py       — Target variable assignment
+    defect.py               defect chemistry derived features
+    delta.py                delta features (config − bare reference)
+    elemental.py            intrinsic elemental properties (30 dopants)
+    targets.py              target variable assignment (Eads, Verdict)
   analysis/
-    dim_reduction.py — Staged dimensionality reduction (85 → 23)
-    correlation.py   — Correlation heatmap (publication figure)
+    dim_reduction.py        3-stage dimensionality reduction
+    correlation.py          correlation heatmap analysis
   ml/
-    cv_strategy.py   — Repeated grouped K-fold CV (10×5 = 50 folds)
-    models.py        — 6 ModelSpec instances + RFSISSORegressor
-    trainer.py       — Nested CV orchestrator → CVResult dataclass
-    validation.py    — Y-scrambling (500 permutations) + learning curves
-    shap_analysis.py — SHAP beeswarm, dependence, bar plots
-    sisso.py         — RF-SISSO symbolic expression search
-    ablation.py      — Feature group ablation (7 groups)
-    figures.py       — All publication figures
+    cv_strategy.py          repeated grouped K-fold CV (10×5 = 50 folds)
+    models.py               5 ModelSpec definitions + RFSISSORegressor
+    trainer.py              nested CV training → CVResult dataclass
+    validation.py           Y-scrambling + learning curves
+    shap_analysis.py        SHAP values + interaction analysis
+    sisso.py                RF-SISSO symbolic expression search
+    ablation.py             feature group ablation (7 groups)
+    figures.py              figure utilities
+    test_split.py           LODO-CV test set selection
+
+local_analysis/             analysis scripts, figures, tables (not in package)
+data/                       input data (master dataset, XYZ, DOS)
+tests/test_screening/       unit and integration tests
+outputs/                    all pipeline outputs and ML cache
 ```
-
-## Implementation Phases
-
-- **Phase 0** ✅: Data consolidation & feature engineering
-- **Phase 1** ✅: ML screening — 6 models, grouped nested CV, SHAP, RF-SISSO
-- **Phase 2**: Literature validation & DCD electronic structure analysis
-- **Phase 3**: Paper writing — 7–8 main figures
-- **Phase 4**: Submission & Zenodo deposit
-
-See `docs/implementation_plan.md` for full task specifications.

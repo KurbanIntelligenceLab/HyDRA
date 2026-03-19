@@ -9,7 +9,6 @@ import pytest
 from screening.ml.cv_strategy import get_groups
 from screening.ml.models import ModelSpec, RFSISSORegressor, get_model_specs
 from screening.ml.trainer import (
-    FEATURE_COLS,
     CVResult,
     _train_one_model,
     results_to_dataframe,
@@ -57,21 +56,6 @@ def synthetic_arrays(synthetic_df: pd.DataFrame, feature_cols: list[str]) -> tup
     y = synthetic_df["Eads"].values.astype(np.float64)
     groups = get_groups(synthetic_df)
     return X, y, groups
-
-
-# ── FEATURE_COLS constant ─────────────────────────────────────────────────────
-
-def test_feature_cols_count() -> None:
-    assert len(FEATURE_COLS) == 8
-
-
-def test_feature_cols_has_key_features() -> None:
-    # Core geometric + electronic delta features expected to survive threshold=0.70
-    key_features = [
-        "hh_distance", "dop_h2_distance", "delta_HOMO", "delta_d_pop",
-    ]
-    for feat in key_features:
-        assert feat in FEATURE_COLS, f"Expected {feat} in FEATURE_COLS"
 
 
 # ── get_model_specs() ─────────────────────────────────────────────────────────
