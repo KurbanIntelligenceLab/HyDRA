@@ -202,6 +202,333 @@ def run_rf_sisso(
     )
 
 
+@dataclass
+class SISSOSweepResult:
+    """One row in the RF-SISSO complexity sweep."""
+
+    n_terms: int                # number of terms in the additive model
+    mode: str                   # "plain" or "constructed"
+    expression: str             # human-readable equation
+    feature_names: list[str]    # raw features used
+    cv_mae: float
+    cv_rmse: float
+    cv_r2: float
+    coefficients: list[float]   # linear coefficients (one per term)
+    intercept: float
+
+
+def _grouped_cv_metrics_nd(
+    X: NDArrayFloat,
+    y: NDArrayFloat,
+    groups: NDArrayInt,
+    n_splits: int = 5,
+) -> tuple[float, float, float]:
+    """Evaluate multi-column features via grouped CV. Returns (MAE, RMSE, R²)."""
+    if X.ndim == 1:
+        X = X.reshape(-1, 1)
+    kf = GroupKFold(n_splits=n_splits)
+    maes: list[float] = []
+    rmses: list[float] = []
+    r2s: list[float] = []
+
+    for train_idx, test_idx in kf.split(X, y, groups):
+        scaler = StandardScaler()
+        X_tr = scaler.fit_transform(X[train_idx])
+        X_te = scaler.transform(X[test_idx])
+        lr = LinearRegression()
+        lr.fit(X_tr, y[train_idx])
+        y_pred: NDArrayFloat = lr.predict(X_te)
+        maes.append(float(mean_absolute_error(y[test_idx], y_pred)))
+        rmses.append(float(np.sqrt(mean_squared_error(y[test_idx], y_pred))))
+        r2s.append(float(r2_score(y[test_idx], y_pred)))
+
+    return float(np.mean(maes)), float(np.mean(rmses)), float(np.mean(r2s))
+
+
+def _generate_candidate_terms(
+    X_arr: NDArrayFloat,
+    feature_names: list[str],
+    extended_ops: bool = True,
+) -> list[tuple[str, NDArrayFloat]]:
+    """Generate constructed feature candidates.
+
+    Args:
+        extended_ops: If True, include division, 3-way products, cross-powers,
+            and log-products. If False, only basic operators (+, −, ×) and 1D transforms.
+    """
+    candidates: list[tuple[str, NDArrayFloat]] = []
+    n_feats = len(feature_names)
+
+    # 1D: raw, ², log, 1/f
+    for i, fname in enumerate(feature_names):
+        xi = X_arr[:, i]
+        candidates.append((fname, xi.copy()))
+        candidates.append((f"({fname})²", xi ** 2))
+        if np.all(xi > 0):
+            candidates.append((f"log({fname})", np.log(xi + 1e-12)))
+        xi_safe = np.where(np.abs(xi) > 1e-6, xi, 1e-6)
+        candidates.append((f"1/({fname})", 1.0 / xi_safe))
+
+    # 2D: fi op fj (addition, subtraction, multiplication)
+    ops: list[tuple[str, object]] = [
+        ("+", lambda a, b: a + b),
+        ("−", lambda a, b: a - b),
+        ("×", lambda a, b: a * b),
+    ]
+    for i in range(n_feats):
+        for j in range(i, n_feats):
+            xi = X_arr[:, i]
+            xj = X_arr[:, j]
+            for op_str, op_fn in ops:
+                phi = op_fn(xi, xj)  # type: ignore[operator]
+                phi_arr = np.array(phi, dtype=np.float64)
+                if np.isfinite(phi_arr).all():
+                    candidates.append(
+                        (f"({feature_names[i]} {op_str} {feature_names[j]})", phi_arr)
+                    )
+
+    if not extended_ops:
+        return [(name, arr) for name, arr in candidates if np.isfinite(arr).all()]
+
+    # ── Extended operators (division, 3-way, cross-power, log) ───────────────
+
+    # 2D: division fi / fj
+    for i in range(n_feats):
+        for j in range(n_feats):
+            if i == j:
+                continue
+            xj_safe = np.where(np.abs(X_arr[:, j]) > 1e-6, X_arr[:, j], 1e-6)
+            phi = X_arr[:, i] / xj_safe
+            if np.isfinite(phi).all():
+                candidates.append(
+                    (f"({feature_names[i]} / {feature_names[j]})", phi)
+                )
+
+    # 2D: log-ratio log(fi / fj) — only when both > 0
+    for i in range(n_feats):
+        for j in range(n_feats):
+            if i == j:
+                continue
+            xi, xj = X_arr[:, i], X_arr[:, j]
+            if np.all(xi > 0) and np.all(xj > 0):
+                phi = np.log((xi + 1e-12) / (xj + 1e-12))
+                if np.isfinite(phi).all():
+                    candidates.append(
+                        (f"log({feature_names[i]} / {feature_names[j]})", phi)
+                    )
+
+    # 3D: triple products fi × fj × fk
+    for i in range(n_feats):
+        for j in range(i, n_feats):
+            for k in range(j, n_feats):
+                phi = X_arr[:, i] * X_arr[:, j] * X_arr[:, k]
+                if np.isfinite(phi).all():
+                    candidates.append((
+                        f"({feature_names[i]} × {feature_names[j]} × {feature_names[k]})",
+                        phi,
+                    ))
+
+    # Cross-power: fi² × fj
+    for i in range(n_feats):
+        for j in range(n_feats):
+            if i == j:
+                continue
+            phi = X_arr[:, i] ** 2 * X_arr[:, j]
+            if np.isfinite(phi).all():
+                candidates.append(
+                    (f"({feature_names[i]}² × {feature_names[j]})", phi)
+                )
+
+    # Log-product: log(|fi × fj|)
+    for i in range(n_feats):
+        for j in range(i, n_feats):
+            phi = np.log(np.abs(X_arr[:, i] * X_arr[:, j]) + 1e-12)
+            if np.isfinite(phi).all():
+                candidates.append(
+                    (f"log|{feature_names[i]} × {feature_names[j]}|", phi)
+                )
+
+    # Filter non-finite
+    return [(name, arr) for name, arr in candidates if np.isfinite(arr).all()]
+
+
+def _format_equation(
+    term_names: list[str],
+    coefficients: NDArrayFloat,
+    intercept: float,
+) -> str:
+    """Format a multi-term linear equation as a human-readable string."""
+    parts: list[str] = []
+    for coef, name in zip(coefficients, term_names):
+        parts.append(f"{coef:.4f}·{name}")
+    return "Eads ≈ " + " + ".join(parts) + f" + {intercept:.4f}"
+
+
+def run_sisso_sweep(
+    df_ml: pd.DataFrame,
+    feature_cols: list[str],
+    min_dim: int = 2,
+    max_dim: int = 8,
+    max_terms: int = 30,
+    mae_threshold: float = 0.005,
+    seed: int = 42,
+    extended_ops: bool = True,
+) -> list[SISSOSweepResult]:
+    """Run RF-SISSO complexity sweep: plain linear + constructed greedy.
+
+    Plain mode: D=min_dim..max_dim raw features via RF importance ranking.
+    Constructed mode: greedy forward selection of 1D/2D terms, adaptive
+    stopping when MAE improvement < mae_threshold or max_terms reached.
+
+    Args:
+        df_ml: ML-labeled rows (60 samples).
+        feature_cols: Feature columns to consider.
+        min_dim: Minimum number of features/terms.
+        max_dim: Maximum raw features for plain mode.
+        max_terms: Hard cap on constructed terms (adaptive).
+        mae_threshold: Stop when MAE improvement per term < this.
+        seed: Random seed for RF importance.
+
+    Returns:
+        List of SISSOSweepResult for each (n_terms, mode).
+    """
+    available = [c for c in feature_cols if c in df_ml.columns]
+    X_df = df_ml[available].copy().fillna(df_ml[available].median())
+    X_arr: NDArrayFloat = X_df.values.astype(np.float64)
+    y: NDArrayFloat = df_ml["Eads"].values.astype(np.float64)
+    groups: NDArrayInt = get_groups(df_ml)
+
+    # RF importance ranking
+    rf = RandomForestRegressor(n_estimators=200, random_state=seed, n_jobs=1)
+    rf.fit(X_arr, y)
+    importance_order = np.argsort(rf.feature_importances_)[::-1]
+    ranked_features = [available[int(i)] for i in importance_order]
+    logger.info("SISSO sweep — RF-ranked features: %s", ranked_features)
+
+    results: list[SISSOSweepResult] = []
+
+    # ── Plain linear: D=min_dim..max_dim ─────────────────────────────────────
+    for d in range(min_dim, min(max_dim, len(available)) + 1):
+        selected = ranked_features[:d]
+        col_indices = [available.index(f) for f in selected]
+        X_sub = X_arr[:, col_indices]
+
+        mae, rmse, r2 = _grouped_cv_metrics_nd(X_sub, y, groups)
+
+        # Fit on all data for coefficients
+        scaler = StandardScaler()
+        X_s = scaler.fit_transform(X_sub)
+        lr = LinearRegression()
+        lr.fit(X_s, y)
+
+        expr = _format_equation(selected, lr.coef_, float(lr.intercept_))
+
+        results.append(SISSOSweepResult(
+            n_terms=d,
+            mode="plain",
+            expression=expr,
+            feature_names=selected,
+            cv_mae=mae,
+            cv_rmse=rmse,
+            cv_r2=r2,
+            coefficients=[float(c) for c in lr.coef_],
+            intercept=float(lr.intercept_),
+        ))
+        logger.info("SISSO sweep plain D=%d: MAE=%.4f R²=%.4f", d, mae, r2)
+
+    # ── Constructed greedy forward ───────────────────────────────────────────
+    all_candidates = _generate_candidate_terms(X_arr, available, extended_ops=extended_ops)
+    logger.info("SISSO sweep — %d candidate terms generated", len(all_candidates))
+
+    selected_terms: list[tuple[str, NDArrayFloat]] = []
+    prev_mae = np.inf
+
+    for step in range(max_terms):
+        best_candidate_mae = np.inf
+        best_candidate_idx = -1
+
+        # Build current feature matrix
+        if selected_terms:
+            X_current = np.column_stack([arr for _, arr in selected_terms])
+        else:
+            X_current = np.empty((len(y), 0))
+
+        for c_idx, (c_name, c_arr) in enumerate(all_candidates):
+            # Skip if this exact term is already selected
+            if any(c_name == s_name for s_name, _ in selected_terms):
+                continue
+
+            # Try adding this candidate
+            if X_current.shape[1] == 0:
+                X_trial = c_arr.reshape(-1, 1)
+            else:
+                X_trial = np.column_stack([X_current, c_arr])
+
+            mae, _, _ = _grouped_cv_metrics_nd(X_trial, y, groups)
+            if mae < best_candidate_mae:
+                best_candidate_mae = mae
+                best_candidate_idx = c_idx
+
+        if best_candidate_idx < 0:
+            break
+
+        # Check adaptive stopping
+        improvement = prev_mae - best_candidate_mae
+        n_terms = len(selected_terms) + 1
+
+        selected_terms.append(all_candidates[best_candidate_idx])
+        prev_mae = best_candidate_mae
+
+        # Evaluate full metrics for this step
+        X_built = np.column_stack([arr for _, arr in selected_terms])
+        mae, rmse, r2 = _grouped_cv_metrics_nd(X_built, y, groups)
+
+        # Fit on all data for coefficients
+        scaler = StandardScaler()
+        X_s = scaler.fit_transform(X_built)
+        lr = LinearRegression()
+        lr.fit(X_s, y)
+
+        term_names = [name for name, _ in selected_terms]
+        expr = _format_equation(term_names, lr.coef_, float(lr.intercept_))
+
+        # Extract raw feature names used
+        raw_feats_used: set[str] = set()
+        for name, _ in selected_terms:
+            for f in available:
+                if f in name:
+                    raw_feats_used.add(f)
+
+        # Only record from min_dim onwards
+        if n_terms >= min_dim:
+            results.append(SISSOSweepResult(
+                n_terms=n_terms,
+                mode="constructed",
+                expression=expr,
+                feature_names=sorted(raw_feats_used),
+                cv_mae=mae,
+                cv_rmse=rmse,
+                cv_r2=r2,
+                coefficients=[float(c) for c in lr.coef_],
+                intercept=float(lr.intercept_),
+            ))
+            logger.info(
+                "SISSO sweep constructed D=%d: MAE=%.4f R²=%.4f  Δ=%.4f  %s",
+                n_terms, mae, r2, improvement,
+                all_candidates[best_candidate_idx][0],
+            )
+
+        # Adaptive stop check (only after min_dim)
+        if n_terms >= max_dim and improvement < mae_threshold:
+            logger.info(
+                "SISSO sweep — adaptive stop at %d terms (Δ=%.4f < %.4f)",
+                n_terms, improvement, mae_threshold,
+            )
+            break
+
+    return results
+
+
 def save_sisso_result(result: SISSOResult, output_dir: Path) -> None:
     """Save RF-SISSO expression and CV metrics to a text file."""
     output_dir.mkdir(parents=True, exist_ok=True)

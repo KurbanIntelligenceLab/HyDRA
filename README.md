@@ -1,4 +1,4 @@
-# d-Orbital Rearrangement Governs Reversible H₂ Storage on Single-Atom-Doped TiO₂ Nanoparticles: A DFTB Screening and Interpretable Machine Learning Study
+# Explainable Machine Learning Reveals Orbital Design Rules for Reversible Hydrogen Storage on Doped TiO₂
 
 **Mustafa Kurban**<sup>1,2,\*</sup>, Can Polat<sup>3</sup>, Erchin Serpedin<sup>3</sup>, **Hasan Kurban**<sup>4,\*</sup>
 
@@ -11,7 +11,11 @@
 
 ---
 
-Systematic DFTB screening of 30 single-atom dopants on anatase TiO₂ nanoparticles, evaluating perpendicular and parallel H₂ adsorption configurations (90 geometry optimizations). Orbital decomposition reveals that d-electron rearrangement upon adsorption—rather than net charge transfer or nominal defect chemistry—is the primary binding-strength descriptor, consistent with a Dewar-Chatt-Duncanson/Kubas bonding mechanism. Complementary interpretable ML (stability-selected features, SHAP analysis, and symbolic regression) independently recovers the same physical picture from an initial 85 descriptors.
+## Abstract
+
+Hydrogen is a promising energy carrier for decarbonised technologies, yet reversible on-board storage remains a fundamental challenge due to the narrow binding-energy window required for efficient uptake and release under near-ambient conditions. Here we combine high-throughput electronic-structure calculations with explainable machine learning to uncover the governing principles of molecular H₂ adsorption on single-atom-doped TiO₂ nanoparticles. Screening 30 transition-metal dopants across two adsorption geometries reveals strong variation in adsorption strength and pronounced orientation-dependent behaviour. From a high-dimensional descriptor space, a three-stage feature-selection framework identifies eight robust predictors, which are further distilled into a compact analytical model using symbolic regression. The resulting descriptors converge on a minimal physically interpretable subspace defined by H–H activation, dopant–H₂ distance, and *d*-electron rearrangement. Strikingly, these data-driven descriptors map directly onto the Dewar–Chatt–Duncanson bonding framework, demonstrating that adsorption strength is governed by the balance between σ-donation and π-back-donation rather than conventional charge-transfer metrics. This correspondence yields a simple and predictive design rule: optimal molecular H₂ adsorption arises from moderate σ-donation combined with moderate π-back-donation, with Group 4–5 transition metals identified as robust candidates across configurations. More broadly, this work shows that interpretable machine learning can recover chemical bonding mechanisms directly from high-throughput data, providing a bridge between data-driven modelling and physical understanding in materials discovery.
+
+**Keywords:** hydrogen storage · single-atom catalysts · TiO₂ nanoparticles · explainable machine learning · symbolic regression · adsorption mechanisms · electronic structure descriptors · materials informatics
 
 ## Quick Start
 

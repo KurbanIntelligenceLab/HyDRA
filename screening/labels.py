@@ -7,14 +7,14 @@ consistent and publication-ready throughout Phases 1–3.
 from __future__ import annotations
 
 FEATURE_DISPLAY_NAMES: dict[str, str] = {
-    # ── Geometric ──────────────────────────────────────────────────────────
-    "dop_h2_distance":        "Dop–H₂ (Å)",
-    "hh_distance":            "H–H (Å)",
-    "h2_tilt_angle":          "H₂ Tilt (°)",
-    "dop_O_min":              "Dop–O (Å)",
-    "coord_number_O":         "O Coord. No.",
+    # ── Geometric ─
+    "dop_h2_distance":        r"$d_{\mathrm{M\text{-}H_2}}$ (Å)",
+    "hh_distance":            r"$d_{\mathrm{HH}}$ (Å)",
+    "h2_tilt_angle":          r"$\theta_{\mathrm{H_2}}$ (°)",
+    "dop_O_min":              r"$d_{\mathrm{M\text{-}O}}$ (Å)",
+    "coord_number_O":         r"$N_{\mathrm{O}}$",
     "nearest_Ti_dist":        "Ti Dist. (Å)",
-    # ── Electronic ─────────────────────────────────────────────────────────
+    # ── Electronic ─
     "LUMO":                   r"$E_{\mathrm{L}}$ (eV)",
     "HOMO":                   r"$E_{\mathrm{H}}$ (eV)",
     "Gap":                    "HOMO-LUMO Gap (eV)",
@@ -29,27 +29,27 @@ FEATURE_DISPLAY_NAMES: dict[str, str] = {
     "delta_chi":              "Δχ (eV)",
     "delta_omega":            "Δω (eV)",
     "delta_S":                "ΔS (eV)",
-    "delta_InGap_N":          "ΔIn-Gap N",
-    # ── Charge transfer / orbital ──────────────────────────────────────────
+    "delta_InGap_N":          r"$\Delta N_{\mathrm{gap}}$",
+    # ── Charge transfer / orbital ─
     "s_pop":                  "s-pop (e)",
     "p_pop":                  "p-pop (e)",
     "d_pop":                  "d-pop (e)",
     "delta_s_pop":            "Δs-pop (e)",
     "delta_p_pop":            "Δp-pop (e)",
-    "delta_d_pop":            "Δd-pop (e)",
-    "delta_Q_dop":            "ΔQ_dop (e)",
-    "Q_dop":                  "Q_dop (e)",
-    "Q_dop_bare":             "Q_dop bare (e)",
-    "Q_H2_total":             "Q_H₂ (e)",
+    "delta_d_pop":            r"$\Delta d$-pop (e)",
+    "delta_Q_dop":            "ΔQ-dop (e)",
+    "Q_dop":                  "Q-dop (e)",
+    "Q_dop_bare":             "Q-dop bare (e)",
+    "Q_H2_total":             r"Q-$\mathrm{H_2}$ (e)",
     "kubas_candidate":        "Kubas Candidate",
-    # ── Defect chemistry ───────────────────────────────────────────────────
+    # ── Defect chemistry ─
     "abs_Delta_q":            "|Δq|",
     "Delta_q":                "Δq",
     "ionic_radius_mismatch":  "Ionic Mismatch",
-    "Avg_Q_O_bare":           "Avg Q_O (e)",
-    "Avg_Q_Ti_bare":          "Avg Q_Ti (e)",
-    # ── Elemental ──────────────────────────────────────────────────────────
-    "ionization_energy_1_eV": "IE₁ (eV)",
+    "Avg_Q_O_bare":           "Avg Q-O (e)",
+    "Avg_Q_Ti_bare":          "Avg Q-Ti (e)",
+    # ── Elemental ─
+    "ionization_energy_1_eV": "IE (eV)",
     "electron_affinity_eV":   "El. Affinity (eV)",
     "pauling_en":             "Pauling EN",
     "d_electrons":            "d-Electrons",
