@@ -40,7 +40,7 @@ warn_return_any = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["pandas", "pandas.*", "sklearn.*", "shap", "shap.*", "xgboost", "xgboost.*", "ovito", "ovito.*", "PySide6", "PySide6.*"]
+module = ["pandas", "pandas.*", "sklearn.*", "shap", "shap.*", "xgboost", "xgboost.*", "ovito", "ovito.*", "PySide6", "PySide6.*", "aiofiles", "scipy", "scipy.*", "seaborn", "seaborn.*"]
 ignore_missing_imports = true
 
 [tool.hatch.build.targets.wheel]

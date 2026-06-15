@@ -12,14 +12,9 @@ Groups:
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-import seaborn as sns
 
-from screening.labels import feat_label
 
 logger = logging.getLogger(__name__)
 

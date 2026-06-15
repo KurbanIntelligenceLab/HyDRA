@@ -13,6 +13,7 @@ from pathlib import Path
 
 import aiofiles
 import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -164,7 +165,7 @@ async def parse_xyz_features(
         ]}
 
 
-async def attach_xyz_features(df: "import pandas as pd; pd.DataFrame") -> "pd.DataFrame":  # type: ignore[valid-type]
+async def attach_xyz_features(df: pd.DataFrame) -> pd.DataFrame:
     """Attach XYZ-derived structural features to the master DataFrame.
 
     Uses asyncio.Semaphore(20) to cap concurrent file I/O.

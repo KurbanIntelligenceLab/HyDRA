@@ -1,7 +1,7 @@
 """Publication-quality figure generation for Phase 1 (Tasks 1.3, 1.6, 1.7 + ESI).
 
 Generates (all PDF vector format in outputs/figures/ml/):
-  parity_plot.pdf            — Fig: DFT vs ML Eads with error bands (main paper)
+  parity_plot.pdf            — Fig: DFTB vs ML Eads with error bands (main paper)
   volcano.pdf                — Fig: Eads vs top-SHAP-feature, Verdict coloring (main paper)
   fig_ml_interpretability.pdf — Fig: 2-panel SHAP beeswarm + group ablation (main paper)
   model_comparison.pdf       — 5-model performance comparison (ESI)
@@ -19,9 +19,8 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from screening.labels import feat_label, group_label, model_label
+from screening.labels import group_label, model_label
 from screening.ml.ablation import AblationResult
-from screening.ml.shap_analysis import SHAPResult
 from screening.ml.trainer import CVResult
 from screening.ml.validation import YScramblingResult
 
@@ -50,7 +49,7 @@ def plot_parity(
     output_dir: Path,
     y_std: npt.NDArray[np.float64] | None = None,
 ) -> None:
-    """DFT vs ML parity plot (Fig 2).
+    """DFTB vs ML parity plot (Fig 2).
 
     Color by orientation (h2=blue, h2_parallel=orange).
     Star marker for dissociated H₂ (H-H > 1.0 Å).
@@ -61,9 +60,9 @@ def plot_parity(
         y_std: Optional GPR posterior standard deviation (±2σ error bars).
                When provided, error bars are drawn for each prediction point.
     """
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
     from mpl_toolkits.axes_grid1.inset_locator import inset_axes  # type: ignore[import-untyped]
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -130,10 +129,10 @@ def plot_parity(
             fontsize=7, color="black", alpha=0.8,
         )
 
-    ax.set_xlabel(r"DFT-computed $E_{\mathrm{ads}}$ (eV)", fontsize=12)
+    ax.set_xlabel(r"DFTB-computed $E_{\mathrm{ads}}$ (eV)", fontsize=12)
     ax.set_ylabel(r"ML-predicted $E_{\mathrm{ads}}$ (eV)", fontsize=12)
     ax.set_title("ML Parity Plot — Adsorption Energy", fontsize=13, fontweight="bold")
-    ax.legend(fontsize=8, loc="upper left", framealpha=0.9)
+    ax.legend(fontsize=9, loc="upper left", framealpha=0.9)
     ax.set_xlim(lim_min, lim_max)
     ax.set_ylim(lim_min, lim_max)
     ax.set_aspect("equal")
@@ -144,10 +143,10 @@ def plot_parity(
     rmse = float(np.sqrt(np.mean(residuals**2)))
     r2 = float(1 - np.var(y_pred - y_true) / np.var(y_true))
     ax.text(
-        0.03, 0.97,
+        0.97, 0.97,
         f"MAE = {mae:.3f} eV\nRMSE = {rmse:.3f} eV\nR² = {r2:.3f}",
         transform=ax.transAxes, fontsize=9,
-        verticalalignment="top",
+        horizontalalignment="right", verticalalignment="top",
         bbox={"boxstyle": "round", "facecolor": "white", "alpha": 0.85},
     )
 
@@ -173,9 +172,9 @@ def plot_model_comparison(
     output_dir: Path,
 ) -> None:
     """Bar chart comparing 5 models: MAE and RMSE with 95% CI error bars."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
     sorted_results = sorted(results, key=lambda r: r.rmse_mean)
@@ -221,9 +220,9 @@ def plot_ablation(
     output_dir: Path,
 ) -> None:
     """Horizontal bar chart of ΔRMSE for each feature group ablation."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
     sorted_r = sorted(results, key=lambda r: r.delta_rmse, reverse=True)
@@ -245,7 +244,7 @@ def plot_ablation(
     for pos, delta in zip(y_pos, deltas):
         ax.text(
             delta + (0.001 if delta >= 0 else -0.001),
-            pos,
+            float(pos),
             f"{delta:+.4f}",
             va="center", ha="left" if delta >= 0 else "right",
             fontsize=8,
@@ -263,9 +262,9 @@ def plot_y_scrambling(
     output_dir: Path,
 ) -> None:
     """Histogram of permuted R² null distribution vs real R² (ESI figure)."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -302,9 +301,9 @@ def plot_learning_curves(
     output_dir: Path,
 ) -> None:
     """MAE vs training set size (ESI figure)."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
     sizes = sorted(lc_data.keys())

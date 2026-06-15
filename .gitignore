@@ -5,9 +5,7 @@ __pycache__/
 .claude
 tests/
 docs
-template/
 local_analysis
-revision
 # C extensions
 *.so
 
@@ -210,3 +208,20 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# LaTeX build artifacts (*.log already covered above)
+*.aux
+*.bbl
+*.blg
+*.abs
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+# compiled manuscript PDFs only; resources/*.pdf figures stay tracked
+revision/template/*.pdf
+revision/template/thumbnails/
+
+# macOS
+.DS_Store

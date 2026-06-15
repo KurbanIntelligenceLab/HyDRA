@@ -16,9 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
-import shap  # type: ignore[import-untyped]
+import shap
 from sklearn.pipeline import Pipeline
 
 from screening.labels import feat_label
@@ -127,9 +126,9 @@ def plot_shap_beeswarm(
     max_display: int = 15,
 ) -> None:
     """Publication-quality SHAP beeswarm plot."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 7))
@@ -151,15 +150,15 @@ def plot_shap_beeswarm(
 
 def plot_shap_bar(result: SHAPResult, output_dir: Path) -> None:
     """Bar plot of mean |SHAP value| per feature (top 15)."""
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
     top15 = result.mean_abs_shap.head(15)
 
     fig, ax = plt.subplots(figsize=(7, 6))
-    bars = ax.barh(
+    ax.barh(
         range(len(top15)),
         top15.values[::-1],
         color="#2196F3",
@@ -244,10 +243,10 @@ def plot_shap_interaction_heatmap(
     Diagonal entries (main effects) are masked so off-diagonal pairwise
     interactions dominate the color scale.
     """
-    import matplotlib  # type: ignore[import-untyped]
+    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # type: ignore[import-untyped]
-    import seaborn as sns  # type: ignore[import-untyped]
+    import matplotlib.pyplot as plt
+    import seaborn as sns
 
     output_dir.mkdir(parents=True, exist_ok=True)
 

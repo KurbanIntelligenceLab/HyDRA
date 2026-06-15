@@ -8,6 +8,7 @@ Steps:
   5. compute_shap()           — SHAP values + interaction values
   6. run_rf_sisso()           — symbolic expression + CV performance
   7. run_ablation()           — 7-group feature ablation
+  8. build_window_classification() — GPR uncertainty-aware window classification
 
 Usage:
     uv run python -m screening.ml_pipeline          # use cache if available
@@ -39,6 +40,7 @@ from screening.ml.trainer import (
     train_all_models,
 )
 from screening.ml.validation import run_learning_curves, run_y_scrambling
+from screening.ml.uncertainty import build_window_classification, write_window_outputs
 from screening.ml.models import get_model_specs
 
 logging.basicConfig(
@@ -53,6 +55,8 @@ OUTPUT_DIR = Path("outputs")
 ML_DIR = OUTPUT_DIR / "ml"
 CACHE_DIR = ML_DIR / "cache"
 MASTER_DATASET = DATA_DIR / "master_dataset.csv"
+# Tracked copy of the SI window-classification table for \input (outputs/ is gitignored).
+MANUSCRIPT_SI_TEX = Path("revision/template/sections/generated/window_classification.tex")
 
 # ── Cache helpers ──────────────────────────────────────────────────────────────
 
@@ -234,6 +238,24 @@ async def _run_ml_pipeline(*, use_cache: bool = True) -> None:
         _, y_std_arr = gpr_model.predict(X_transformed, return_std=True)
         np.save(ML_DIR / "gpr_y_std.npy", y_std_arr.astype(np.float64))
         logger.info("Saved GPR ±2σ uncertainty → %s/gpr_y_std.npy", ML_DIR)
+
+    # ── Uncertainty-aware window classification (R2.2) ───────────────────────────
+    uncertainty_cache = CACHE_DIR / "uncertainty.pkl"
+    if use_cache and _cache_valid(uncertainty_cache, source):
+        logger.info("=== Loading uncertainty-window classification from cache ===")
+        unc_by_cfg, unc_by_dop = _load("uncertainty")
+    else:
+        logger.info("=== Uncertainty-aware window classification (GPR OOF posterior) ===")
+        unc_by_cfg, unc_by_dop = await asyncio.to_thread(
+            build_window_classification, df_ml, available_features
+        )
+        _save((unc_by_cfg, unc_by_dop), "uncertainty")
+
+    # Refresh outputs (and the tracked SI \input copy if the manuscript tree is present).
+    _si_tex = [MANUSCRIPT_SI_TEX] if MANUSCRIPT_SI_TEX.parent.parent.exists() else []
+    write_window_outputs(unc_by_cfg, unc_by_dop, out_dir=ML_DIR, extra_tex_paths=_si_tex)
+    unc_tiers = {t: int((unc_by_dop["tier"] == t).sum()) for t in ("high", "borderline", "low")}
+    logger.info("Window classification tiers (n=%d): %s", len(unc_by_dop), unc_tiers)
 
     interactions_cache = CACHE_DIR / "shap_interactions.pkl"
     if not _cache_valid(interactions_cache, source):

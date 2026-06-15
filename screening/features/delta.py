@@ -9,7 +9,6 @@ The key DCD (Dewar-Chatt-Duncanson) indicators:
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 # Electronic features for which deltas are computed
@@ -61,7 +60,6 @@ def compute_delta_features(df: pd.DataFrame) -> pd.DataFrame:
             continue
 
         bare_row = group[bare_mask].iloc[0]
-        bare_idx = bare_row.name  # DataFrame index of bare row
 
         # Set Category B references on all rows for this element
         q_dop_bare = bare_row.get("Q_dop", float("nan"))

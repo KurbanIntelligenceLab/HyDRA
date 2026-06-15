@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
@@ -537,12 +536,12 @@ def save_sisso_result(result: SISSOResult, output_dir: Path) -> None:
         "",
         f"Expression ({result.dimension}D): {result.expression}",
         "",
-        f"Grouped 5-fold CV Performance:",
+        "Grouped 5-fold CV Performance:",
         f"  MAE  = {result.cv_mae:.4f} eV",
         f"  RMSE = {result.cv_rmse:.4f} eV",
         f"  R²   = {result.cv_r2:.4f}",
         "",
-        f"RF pre-screen top features:",
+        "RF pre-screen top features:",
     ] + [f"  {i+1}. {f}" for i, f in enumerate(result.top_features[:10])]
 
     out_path = output_dir / "sisso_expression.txt"

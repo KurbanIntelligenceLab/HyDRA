@@ -16,11 +16,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 from sklearn.base import clone
 from sklearn.impute import SimpleImputer
@@ -121,7 +120,7 @@ def _train_one_model(
                 refit=True,
             )
             grid.fit(X_train, y_train, groups=groups_train)
-            best_pipeline: Pipeline = grid.best_estimator_  # type: ignore[assignment]
+            best_pipeline: Pipeline = grid.best_estimator_
             best_params_last = dict(grid.best_params_)
         else:
             # RF-SISSO: no inner grid, just fit directly
@@ -233,7 +232,7 @@ async def train_all_models(
         len(specs), len(y), X.shape[1], len(np.unique(groups)),
     )
 
-    results: tuple[CVResult, ...] = await asyncio.gather(
+    results: list[CVResult] = await asyncio.gather(
         *[train_model_cv(spec, X, y, groups, n_splits, n_repeats) for spec in specs]
     )
     return list(results)

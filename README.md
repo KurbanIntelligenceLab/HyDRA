@@ -1,4 +1,4 @@
-# Explainable Machine Learning Reveals Orbital Design Rules for Reversible Hydrogen Storage on Doped TiO₂
+# Explainable Machine Learning Reveals Orbital Design Rules for Reversible H₂ Adsorption on Single-Atom-Doped TiO₂ Nanoparticles
 
 **Mustafa Kurban**<sup>1,2,\*</sup>, Can Polat<sup>3</sup>, Erchin Serpedin<sup>3</sup>, **Hasan Kurban**<sup>4,\*</sup>
 
@@ -13,9 +13,24 @@
 
 ## Abstract
 
-Hydrogen is a promising energy carrier for decarbonised technologies, yet reversible on-board storage remains a fundamental challenge due to the narrow binding-energy window required for efficient uptake and release under near-ambient conditions. Here we combine high-throughput electronic-structure calculations with explainable machine learning to uncover the governing principles of molecular H₂ adsorption on single-atom-doped TiO₂ nanoparticles. Screening 30 transition-metal dopants across two adsorption geometries reveals strong variation in adsorption strength and pronounced orientation-dependent behaviour. From a high-dimensional descriptor space, a three-stage feature-selection framework identifies eight robust predictors, which are further distilled into a compact analytical model using symbolic regression. The resulting descriptors converge on a minimal physically interpretable subspace defined by H–H activation, dopant–H₂ distance, and *d*-electron rearrangement. Strikingly, these data-driven descriptors map directly onto the Dewar–Chatt–Duncanson bonding framework, demonstrating that adsorption strength is governed by the balance between σ-donation and π-back-donation rather than conventional charge-transfer metrics. This correspondence yields a simple and predictive design rule: optimal molecular H₂ adsorption arises from moderate σ-donation combined with moderate π-back-donation, with Group 4–5 transition metals identified as robust candidates across configurations. More broadly, this work shows that interpretable machine learning can recover chemical bonding mechanisms directly from high-throughput data, providing a bridge between data-driven modelling and physical understanding in materials discovery.
+Hydrogen is a promising energy carrier for decarbonized technologies, but reversible on-board storage remains challenging because efficient uptake and release under near-ambient conditions require a narrow adsorption-energy window. Here, we combine high-throughput electronic-structure calculations with explainable machine learning to uncover the governing factors of molecular hydrogen adsorption on single-atom-doped TiO₂ nanoparticles. Screening 30 dopants across perpendicular and parallel H₂ adsorption geometries reveals substantial variation in adsorption strength and clear configuration-dependent behavior. From a broad descriptor space, a three-stage feature-selection strategy identifies eight robust predictors, which are further reduced through symbolic regression to an analytical and interpretable model. The resulting descriptor space is governed by H–H activation, dopant–H₂ distance, and *d*-electron rearrangement. Adsorption within the target window is associated with balanced σ-donation and π-back-donation, with Group 4 and 5 transition metals emerging as the most robust candidates across geometries. Combined with Langmuir-based desorption estimates, these results provide a mechanism-based screening rule for reversible hydrogen storage on doped TiO₂.
 
 **Keywords:** hydrogen storage · single-atom catalysts · TiO₂ nanoparticles · explainable machine learning · symbolic regression · adsorption mechanisms · electronic structure descriptors · materials informatics
+
+## Citation
+
+Published in *Materials & Design* (2026).
+
+```bibtex
+@article{kurban2026explainable,
+  title     = {Explainable machine learning reveals orbital design rules for reversible H2 adsorption on single-atom-doped TiO2 nanoparticles},
+  author    = {Kurban, Mustafa and Polat, Can and Serpedin, Erchin and Kurban, Hasan},
+  journal   = {Materials \& Design},
+  pages     = {116401},
+  year      = {2026},
+  publisher = {Elsevier}
+}
+```
 
 ## Quick Start
 
@@ -38,6 +53,7 @@ The ML pipeline (`screening/ml_pipeline.py`) runs end-to-end in a single command
 3. **Statistical validation** — Y-scrambling (500 permutations) + learning curves
 4. **Interpretability** — SHAP values, SHAP interaction values, RF-SISSO symbolic regression
 5. **Feature ablation** — 7 feature-group drop-one-out analysis
+6. **Uncertainty-aware classification** — GPR posterior window-membership probability P(E_ads ∈ [−0.60, −0.20] eV) with high/borderline/low confidence tiers per dopant
 
 All intermediate results are cached in `outputs/ml/cache/`. Use `--force` to retrain from scratch.
 
@@ -65,6 +81,9 @@ The master dataset contains 96 rows (32 elements × 3 configurations: bare, h₂
 | `outputs/ml/ablation_results.csv` | Feature group ablation (ΔRMSE per group) |
 | `outputs/ml/y_scrambling_stats.csv` | Y-scrambling null distribution statistics |
 | `outputs/ml/ml_dataset.csv` | 60-row ML subset used for training |
+| `outputs/ml/window_classification_byconfig.csv` | Per-(dopant, config) GPR posterior μ, σ, window probability P, confidence tier |
+| `outputs/ml/window_classification_bydopant.csv` | Per-dopant uncertainty ranking (more favourable config), μ±σ, P, tier |
+| `outputs/ml/window_classification.tex` | Generated SI window-classification table body (`\input` into the manuscript) |
 
 ## Project Structure
 

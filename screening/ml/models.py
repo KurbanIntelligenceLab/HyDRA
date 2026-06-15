@@ -10,18 +10,18 @@ types (ints, floats, strings, kernel objects). This is the minimal necessary Any
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from sklearn.base import BaseEstimator, RegressorMixin, clone
+from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, Matern
 from sklearn.linear_model import ElasticNet, LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import cross_val_score
 from sklearn.preprocessing import StandardScaler
-from xgboost import XGBRegressor  # type: ignore[import-untyped]
+from xgboost import XGBRegressor
 
 from screening.ml.cv_strategy import ModelName, NDArrayFloat, NDArrayInt
 
@@ -42,7 +42,7 @@ class ModelSpec:
     param_grid: dict[str, list[Any]]  # Any: sklearn param grids are heterogeneous
 
 
-class RFSISSORegressor(BaseEstimator, RegressorMixin):
+class RFSISSORegressor(BaseEstimator, RegressorMixin):  # type: ignore[misc]
     """RF importance pre-screening + single-term symbolic linear regression.
 
     Implements a simplified RF-SISSO approach:
@@ -62,8 +62,6 @@ class RFSISSORegressor(BaseEstimator, RegressorMixin):
     def fit(
         self, X: NDArrayFloat, y: NDArrayFloat, **fit_params: Any
     ) -> "RFSISSORegressor":
-        n_features = X.shape[1]
-
         # Step 1: RF importance ranking
         rf = RandomForestRegressor(
             n_estimators=100, random_state=self.seed, n_jobs=1

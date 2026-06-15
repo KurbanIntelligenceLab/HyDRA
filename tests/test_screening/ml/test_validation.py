@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 import pytest
 
-from screening.ml.cv_strategy import get_groups
 from screening.ml.models import ModelSpec
 from screening.ml.validation import (
     YScramblingResult,

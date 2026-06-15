@@ -178,7 +178,6 @@ class TestTrainOneModel:
 
 def test_select_best_model_lowest_rmse() -> None:
     def _make_result(name: str, rmse: float) -> CVResult:
-        arr = np.array([rmse] * 10)
         return CVResult(
             model_name=name,  # type: ignore[arg-type]
             mae_scores=[0.1] * 10,

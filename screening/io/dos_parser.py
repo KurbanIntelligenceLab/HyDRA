@@ -13,6 +13,7 @@ from pathlib import Path
 
 import aiofiles
 import numpy as np
+import pandas as pd
 from scipy import stats as sp_stats
 
 logger = logging.getLogger(__name__)
@@ -47,8 +48,6 @@ def _compute_dos_features(
             "dos_at_fermi", "band_center", "band_width", "vb_edge", "cb_edge",
             "dos_gap", "dos_integrated_below_fermi", "dos_peak_energy", "dos_asymmetry",
         ]}
-
-    de = energy[1] - energy[0]  # energy step (uniform grid assumed)
 
     # DOS at Fermi level via linear interpolation
     dos_at_fermi = float(np.interp(fermi_ev, energy, dos))
@@ -147,7 +146,7 @@ async def parse_dos_features(
         ]}
 
 
-async def attach_dos_features(df: "import pandas as pd; pd.DataFrame") -> "pd.DataFrame":  # type: ignore[valid-type]
+async def attach_dos_features(df: pd.DataFrame) -> pd.DataFrame:
     """Attach DOS-derived features to master DataFrame.
 
     Uses asyncio.Semaphore(20) to cap concurrent file I/O.

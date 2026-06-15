@@ -14,8 +14,6 @@ import logging
 from dataclasses import dataclass
 
 import numpy as np
-import numpy.typing as npt
-import pandas as pd
 from sklearn.base import clone
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error, r2_score
@@ -23,7 +21,7 @@ from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from screening.ml.cv_strategy import NDArrayFloat, NDArrayInt, get_groups, repeated_grouped_kfold
+from screening.ml.cv_strategy import NDArrayFloat, NDArrayInt, repeated_grouped_kfold
 from screening.ml.models import ModelSpec
 
 logger = logging.getLogger(__name__)
